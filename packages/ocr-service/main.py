@@ -1,5 +1,6 @@
 """FastAPI OCR service for bill/invoice text extraction."""
 
+import os
 import logging
 
 from fastapi import FastAPI, File, UploadFile, HTTPException
@@ -101,3 +102,10 @@ async def extract_text(input: TextInput):
             "extracted": extracted,
         },
     )
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", "5015"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

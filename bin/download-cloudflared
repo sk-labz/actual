@@ -1,0 +1,45 @@
+#!/bin/bash -e
+# Downloads cloudflared binaries for macOS (arm64 and x64)
+# These are bundled into the Electron app as extraResources
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+DEST_DIR="$ROOT_DIR/packages/desktop-electron/extra-resources/mac"
+
+CLOUDFLARED_VERSION="2024.12.2"
+BASE_URL="https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}"
+
+download_binary() {
+  local arch=$1
+  local url=$2
+  local dest="$DEST_DIR/$arch/cloudflared"
+
+  mkdir -p "$DEST_DIR/$arch"
+
+  if [ -f "$dest" ]; then
+    echo "cloudflared ($arch) already exists at $dest, skipping download"
+    return 0
+  fi
+
+  echo "Downloading cloudflared ${CLOUDFLARED_VERSION} for macOS ${arch}..."
+
+  if command -v curl &> /dev/null; then
+    curl -L -o "$dest" "$url"
+  elif command -v wget &> /dev/null; then
+    wget -O "$dest" "$url"
+  else
+    echo "Error: neither curl nor wget found" >&2
+    exit 1
+  fi
+
+  chmod +x "$dest"
+  echo "Downloaded cloudflared ($arch) to $dest"
+}
+
+# Download arm64 (Apple Silicon)
+download_binary "arm64" "${BASE_URL}/cloudflared-darwin-arm64"
+
+# Download x64 (Intel)
+download_binary "x64" "${BASE_URL}/cloudflared-darwin-amd64"
+
+echo "All cloudflared binaries downloaded successfully."

@@ -59,6 +59,12 @@ yarn workspace loot-core build:browser
 yarn workspace @actual-app/web build:browser
 yarn workspace @actual-app/sync-server build
 
+# Download cloudflared binaries for macOS bundling
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "Downloading cloudflared binaries for macOS..."
+    bin/download-cloudflared
+fi
+
 yarn workspace desktop-electron update-client
 
 (

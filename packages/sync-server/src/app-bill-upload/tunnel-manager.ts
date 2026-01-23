@@ -29,8 +29,9 @@ class TunnelManager extends EventEmitter {
     this.starting = true;
 
     return new Promise<string>((resolve, reject) => {
+      const cloudflaredBin = process.env.CLOUDFLARED_PATH || 'cloudflared';
       const proc = spawn(
-        'cloudflared',
+        cloudflaredBin,
         ['tunnel', '--url', `http://localhost:${localPort}`],
         { stdio: ['pipe', 'pipe', 'pipe'] },
       );

@@ -50,7 +50,15 @@
       "icon": "icons/icon.icns",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
       "artifactName": "${productName}-mac-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "extra-resources/mac/${arch}/cloudflared",
+          "to": "cloudflared"
+        }
+      ],
       "target": [
         {
           "target": "dmg",

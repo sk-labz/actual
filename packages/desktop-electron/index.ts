@@ -1,3 +1,4 @@
+import { type ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
 import { createServer, type Server } from 'http';
 import path from 'path';
@@ -67,6 +68,7 @@ if (isPlaywrightTest) {
 let clientWin: BrowserWindow | null;
 let serverProcess: UtilityProcess | null;
 let syncServerProcess: UtilityProcess | null;
+let ocrServiceProcess: ChildProcess | null;
 
 let oAuthServer: ReturnType<typeof createServer> | null;
 
@@ -146,6 +148,107 @@ async function loadGlobalPrefs() {
   }
 
   return state;
+}
+
+function saveGlobalPrefs(prefs: GlobalPrefsJson) {
+  const filePath = path.join(
+    process.env.ACTUAL_DATA_DIR!,
+    'global-store.json',
+  );
+  fs.writeFileSync(filePath, JSON.stringify(prefs, null, 2), 'utf8');
+}
+
+const SYNC_SERVER_PORT = 5007;
+
+async function ensureFirstLaunchPrefs(): Promise<GlobalPrefsJson> {
+  const prefs = await loadGlobalPrefs();
+
+  // On first launch (or missing config), ensure sync server config and server-url
+  // are set so the app auto-connects to the embedded sync server
+  if (!prefs.syncServerConfig || !prefs['server-url']) {
+    prefs.syncServerConfig = {
+      autoStart: true,
+      port: SYNC_SERVER_PORT,
+    };
+    prefs['server-url'] = `http://localhost:${SYNC_SERVER_PORT}`;
+    saveGlobalPrefs(prefs);
+    logMessage(
+      'info',
+      `First launch: configured sync server on port ${SYNC_SERVER_PORT}`,
+    );
+  }
+
+  return prefs;
+}
+
+function getCloudflaredPath(): string {
+  if (app.isPackaged) {
+    // In packaged app, cloudflared is in Resources/
+    return path.join(process.resourcesPath, 'cloudflared');
+  }
+  // In dev, use cloudflared from PATH
+  return 'cloudflared';
+}
+
+function getOcrServiceDir(): string {
+  return path.join(process.env.ACTUAL_DATA_DIR!, 'ocr-service');
+}
+
+function getOcrServiceBinaryPath(): string {
+  return path.join(getOcrServiceDir(), 'ocr-service');
+}
+
+async function startOcrService(): Promise<void> {
+  if (ocrServiceProcess) {
+    logMessage('info', 'OCR Service: Already running');
+    return;
+  }
+
+  const binaryPath = getOcrServiceBinaryPath();
+  if (!fs.existsSync(binaryPath)) {
+    logMessage('info', 'OCR Service: Binary not found, skipping auto-start');
+    return;
+  }
+
+  try {
+    ocrServiceProcess = spawn(binaryPath, [], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        PORT: '5015',
+      },
+    });
+
+    ocrServiceProcess.stdout?.on('data', (chunk: Buffer) => {
+      logMessage('info', `OCR Service: ${chunk.toString('utf8')}`);
+    });
+
+    ocrServiceProcess.stderr?.on('data', (chunk: Buffer) => {
+      logMessage('error', `OCR Service: ${chunk.toString('utf8')}`);
+    });
+
+    ocrServiceProcess.on('exit', (code: number | null) => {
+      logMessage('info', `OCR Service: exited with code ${code}`);
+      ocrServiceProcess = null;
+    });
+
+    ocrServiceProcess.on('error', (err: Error) => {
+      logMessage('error', `OCR Service: Failed to start: ${err.message}`);
+      ocrServiceProcess = null;
+    });
+
+    logMessage('info', 'OCR Service: Started on port 5015');
+  } catch (err) {
+    logMessage('error', `OCR Service: Error starting: ${err}`);
+  }
+}
+
+function stopOcrService(): void {
+  if (ocrServiceProcess) {
+    ocrServiceProcess.kill('SIGTERM');
+    ocrServiceProcess = null;
+    logMessage('info', 'OCR Service: Stopped');
+  }
 }
 
 async function createBackgroundProcess() {
@@ -257,6 +360,8 @@ async function startSyncServer() {
       ACTUAL_USER_FILES: `${syncServerConfig.ACTUAL_USER_FILES}`,
       ACTUAL_DATA_DIR: `${syncServerConfig.ACTUAL_SERVER_DATA_DIR}`,
       ACTUAL_WEB_ROOT: webRoot,
+      OCR_SERVICE_URL: 'http://localhost:5015',
+      CLOUDFLARED_PATH: getCloudflaredPath(),
     };
 
     // ACTUAL_SERVER_DATA_DIR is the root directory for the sync-server
@@ -431,12 +536,14 @@ app.on('ready', async () => {
   // file no matter what URL it is. This allows us to use react-router
   // on the frontend
 
-  const globalPrefs = await loadGlobalPrefs();
+  // Ensure first launch prefs are set (sync server config + server-url)
+  await ensureFirstLaunchPrefs();
 
-  if (globalPrefs.syncServerConfig?.autoStart) {
-    // wait for the server to start before starting the Actual client to ensure server is available
-    await startSyncServer();
-  }
+  // Always start the embedded sync server so the app is self-contained
+  await startSyncServer();
+
+  // Start OCR service if binary has been downloaded
+  await startOcrService();
 
   protocol.handle('app', request => {
     if (request.method !== 'GET') {
@@ -504,6 +611,11 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  stopOcrService();
+  if (syncServerProcess) {
+    syncServerProcess.kill();
+    syncServerProcess = null;
+  }
   if (serverProcess) {
     serverProcess.kill();
     serverProcess = null;
@@ -537,6 +649,44 @@ ipcMain.handle('stop-sync-server', async () => stopSyncServer());
 ipcMain.handle('is-sync-server-running', async () =>
   syncServerProcess ? true : false,
 );
+
+ipcMain.handle('ocr-service-status', async () => {
+  const binaryExists = fs.existsSync(getOcrServiceBinaryPath());
+  return {
+    available: binaryExists,
+    running: ocrServiceProcess !== null,
+  };
+});
+
+ipcMain.handle('ocr-service-download', async (_event, sourcePath: string) => {
+  try {
+    const destDir = getOcrServiceDir();
+    if (!fs.existsSync(destDir)) {
+      fs.mkdirSync(destDir, { recursive: true });
+    }
+    const destPath = getOcrServiceBinaryPath();
+
+    // Copy from source path (user-provided local path or previously downloaded)
+    await copy(sourcePath, destPath);
+    fs.chmodSync(destPath, 0o755);
+
+    logMessage('info', `OCR Service: Binary installed to ${destPath}`);
+    return { success: true, path: destPath };
+  } catch (err) {
+    logMessage('error', `OCR Service: Download/install failed: ${err}`);
+    return { success: false, error: String(err) };
+  }
+});
+
+ipcMain.handle('ocr-service-start', async () => {
+  await startOcrService();
+  return { running: ocrServiceProcess !== null };
+});
+
+ipcMain.handle('ocr-service-stop', async () => {
+  stopOcrService();
+  return { running: false };
+});
 
 ipcMain.handle('start-oauth-server', async () => {
   const { url, server: newServer } = await createOAuthServer();

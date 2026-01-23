@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Network client: HTTP requests to OCR service, sync server, external APIs -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <!-- Network server: Sync server listens on localhost -->
+    <key>com.apple.security.network.server</key>
+    <true/>
+    <!-- Allow unsigned executable memory: Required for PaddleOCR/numpy compatibility -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <!-- Disable library validation: Required for spawning cloudflared and OCR subprocess -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+</dict>
+</plist>

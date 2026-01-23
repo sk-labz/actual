@@ -99,6 +99,25 @@ contextBridge.exposeInMainWorld('Actual', {
     );
   },
 
+  ocrServiceStatus: () =>
+    ipcRenderer.invoke('ocr-service-status') as Promise<{
+      available: boolean;
+      running: boolean;
+    }>,
+
+  ocrServiceDownload: (sourcePath: string) =>
+    ipcRenderer.invoke('ocr-service-download', sourcePath) as Promise<{
+      success: boolean;
+      path?: string;
+      error?: string;
+    }>,
+
+  ocrServiceStart: () =>
+    ipcRenderer.invoke('ocr-service-start') as Promise<{ running: boolean }>,
+
+  ocrServiceStop: () =>
+    ipcRenderer.invoke('ocr-service-stop') as Promise<{ running: boolean }>,
+
   reload: async () => {
     throw new Error('Reload not implemented in electron app');
   },

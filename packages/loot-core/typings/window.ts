@@ -42,6 +42,12 @@ type Actual = {
   stopSyncServer: () => Promise<void>;
   isSyncServerRunning: () => Promise<boolean>;
   startOAuthServer: () => Promise<string>;
+  ocrServiceStatus?: () => Promise<{ available: boolean; running: boolean }>;
+  ocrServiceDownload?: (
+    sourcePath: string,
+  ) => Promise<{ success: boolean; path?: string; error?: string }>;
+  ocrServiceStart?: () => Promise<{ running: boolean }>;
+  ocrServiceStop?: () => Promise<{ running: boolean }>;
 };
 
 declare global {

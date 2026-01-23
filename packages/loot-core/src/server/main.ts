@@ -94,6 +94,10 @@ handlers['get-server-url'] = async function () {
   return getServer() && getServer().BASE_SERVER;
 };
 
+handlers['get-user-token'] = async function () {
+  return asyncStorage.getItem('user-token');
+};
+
 handlers['set-server-url'] = async function ({ url, validate = true }) {
   if (url == null) {
     await asyncStorage.removeItem('user-token');

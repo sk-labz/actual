@@ -16,6 +16,7 @@ import * as undo from 'loot-core/platform/client/undo';
 
 import { UserAccessPage } from './admin/UserAccess/UserAccessPage';
 import { BankSyncStatus } from './BankSyncStatus';
+import { BillUploadPage } from './bill-upload';
 import { CommandBar } from './CommandBar';
 import { CustomDashboard } from './custom-dashboard';
 import { GlobalKeys } from './GlobalKeys';
@@ -257,6 +258,7 @@ export function FinancesApp() {
                 />
 
                 <Route path="/dashboard" element={<CustomDashboard />} />
+                <Route path="/bill-upload" element={<BillUploadPage />} />
                 <Route path="/reports/*" element={<Reports />} />
 
                 <Route

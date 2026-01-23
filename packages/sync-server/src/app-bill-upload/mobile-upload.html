@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Actual Budget - Upload Bill</title>
+    <style>
+      :root {
+        --primary: #6366f1;
+        --primary-hover: #4f46e5;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #1e293b;
+        --text-muted: #64748b;
+        --border: #e2e8f0;
+        --success: #10b981;
+        --error: #ef4444;
+        --radius: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f172a;
+          --card: #1e293b;
+          --text: #f1f5f9;
+          --text-muted: #94a3b8;
+          --border: #334155;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        padding: 16px;
+        padding-bottom: 40px;
+      }
+      .header {
+        text-align: center;
+        padding: 16px 0 24px;
+      }
+      .header h1 {
+        font-size: 20px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .header p {
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      .tabs {
+        display: flex;
+        gap: 0;
+        margin-bottom: 16px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+      .tab {
+        flex: 1;
+        padding: 10px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        transition: all 0.2s;
+      }
+      .tab.active {
+        background: var(--primary);
+        color: white;
+      }
+      .tab-content {
+        display: none;
+      }
+      .tab-content.active {
+        display: block;
+      }
+      .upload-area {
+        border: 2px dashed var(--border);
+        border-radius: var(--radius);
+        padding: 32px 16px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.2s;
+      }
+      .upload-area:active {
+        border-color: var(--primary);
+      }
+      .upload-area svg {
+        width: 48px;
+        height: 48px;
+        color: var(--text-muted);
+        margin-bottom: 12px;
+      }
+      .upload-area p {
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+      .upload-btns {
+        display: flex;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .btn {
+        flex: 1;
+        padding: 12px 16px;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: white;
+      }
+      .btn-primary:active {
+        background: var(--primary-hover);
+      }
+      .btn-secondary {
+        background: var(--border);
+        color: var(--text);
+      }
+      .btn-success {
+        background: var(--success);
+        color: white;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      textarea {
+        width: 100%;
+        min-height: 120px;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: inherit;
+        resize: vertical;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .field {
+        margin-bottom: 14px;
+      }
+      .field label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 15px;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid var(--border);
+        border-top-color: var(--primary);
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .status {
+        text-align: center;
+        padding: 20px;
+        font-size: 14px;
+      }
+      .status.success {
+        color: var(--success);
+      }
+      .status.error {
+        color: var(--error);
+      }
+      .hidden {
+        display: none !important;
+      }
+      .token-info {
+        text-align: center;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 8px;
+      }
+      input[type='file'] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Upload Bill</h1>
+      <p>Actual Budget</p>
+      <div class="token-info" id="tokenInfo"></div>
+    </div>
+
+    <!-- Upload Section -->
+    <div class="card" id="uploadSection">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('photo')">
+          Photo / File
+        </button>
+        <button class="tab" onclick="switchTab('text')">Text / SMS</button>
+      </div>
+
+      <div class="tab-content active" id="tab-photo">
+        <div
+          class="upload-area"
+          onclick="document.getElementById('cameraInput').click()"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"
+            />
+          </svg>
+          <p>Tap to take a photo of your bill</p>
+        </div>
+        <input
+          type="file"
+          id="cameraInput"
+          accept="image/*"
+          capture="environment"
+          onchange="handleFileUpload(this)"
+        />
+        <div class="upload-btns">
+          <button
+            class="btn btn-secondary"
+            onclick="document.getElementById('fileInput').click()"
+          >
+            Choose File
+          </button>
+          <button
+            class="btn btn-secondary"
+            onclick="document.getElementById('screenshotInput').click()"
+          >
+            Screenshot
+          </button>
+        </div>
+        <input
+          type="file"
+          id="fileInput"
+          accept="image/jpeg,image/png,application/pdf"
+          onchange="handleFileUpload(this)"
+        />
+        <input
+          type="file"
+          id="screenshotInput"
+          accept="image/*"
+          onchange="handleFileUpload(this)"
+        />
+      </div>
+
+      <div class="tab-content" id="tab-text">
+        <textarea
+          id="textInput"
+          placeholder="Paste your SMS, bank notification, or bill text here..."
+        ></textarea>
+        <div class="upload-btns" style="margin-top: 12px">
+          <button class="btn btn-primary" onclick="handleTextSubmit()">
+            Extract Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Processing Status -->
+    <div class="card hidden" id="processingSection">
+      <div class="status">
+        <div class="spinner"></div>
+        <p style="margin-top: 12px">Extracting bill details...</p>
+      </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="card hidden" id="resultsSection">
+      <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 16px">
+        Extracted Details
+      </h3>
+      <div class="field">
+        <label>Amount</label>
+        <input type="text" id="resultAmount" placeholder="0.00" />
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="resultDate" />
+      </div>
+      <div class="field">
+        <label>Payee / Vendor</label>
+        <input type="text" id="resultPayee" placeholder="Vendor name" />
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <input type="text" id="resultNotes" placeholder="Additional notes" />
+      </div>
+      <div class="field">
+        <label>Account</label>
+        <select id="resultAccount">
+          <option value="">Select account...</option>
+        </select>
+      </div>
+      <div class="field" style="font-size: 12px; color: var(--text-muted)">
+        Confidence: <span id="resultConfidence">-</span>
+      </div>
+      <div class="upload-btns">
+        <button class="btn btn-secondary" onclick="resetUpload()">
+          Cancel
+        </button>
+        <button class="btn btn-success" onclick="saveTransaction()">
+          Save Transaction
+        </button>
+      </div>
+    </div>
+
+    <!-- Success Section -->
+    <div class="card hidden" id="successSection">
+      <div class="status success">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="48"
+          height="48"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+          style="margin: 0 auto 12px; display: block"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+        <p style="font-weight: 600">Transaction Saved!</p>
+        <p style="margin-top: 4px; color: var(--text-muted)">
+          It will appear in your budget shortly.
+        </p>
+      </div>
+      <button
+        class="btn btn-primary"
+        style="width: 100%; margin-top: 16px"
+        onclick="resetUpload()"
+      >
+        Upload Another
+      </button>
+    </div>
+
+    <!-- Error Section -->
+    <div class="card hidden" id="errorSection">
+      <div class="status error">
+        <p id="errorMessage">Something went wrong</p>
+      </div>
+      <button
+        class="btn btn-secondary"
+        style="width: 100%; margin-top: 12px"
+        onclick="resetUpload()"
+      >
+        Try Again
+      </button>
+    </div>
+
+    <script>
+      // Get upload token from URL
+      const params = new URLSearchParams(window.location.search);
+      const uploadToken = params.get('uploadToken') || '';
+      const baseUrl = window.location.origin;
+
+      // Show token expiry info
+      if (uploadToken) {
+        document.getElementById('tokenInfo').textContent =
+          'Session active (15 min)';
+      } else {
+        document.getElementById('tokenInfo').textContent =
+          'No upload token - uploads may fail';
+        document.getElementById('tokenInfo').style.color = 'var(--error)';
+      }
+
+      // Load accounts on page load
+      let accounts = [];
+      async function loadAccounts() {
+        try {
+          const res = await apiFetch('/bill-upload/accounts');
+          const data = await res.json();
+          if (data.status === 'ok' && data.data.accounts) {
+            accounts = data.data.accounts;
+            const select = document.getElementById('resultAccount');
+            accounts.forEach(acc => {
+              const opt = document.createElement('option');
+              opt.value = acc.id;
+              opt.textContent = acc.name;
+              select.appendChild(opt);
+            });
+          }
+        } catch (e) {
+          console.error('Failed to load accounts:', e);
+        }
+      }
+      loadAccounts();
+
+      function apiFetch(path, options = {}) {
+        const headers = options.headers || {};
+        if (uploadToken) {
+          headers['X-Upload-Token'] = uploadToken;
+        }
+        return fetch(baseUrl + path, { ...options, headers });
+      }
+
+      // Tab switching
+      function switchTab(tab) {
+        document
+          .querySelectorAll('.tab')
+          .forEach(t => t.classList.remove('active'));
+        document
+          .querySelectorAll('.tab-content')
+          .forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('tab-' + tab).classList.add('active');
+      }
+
+      // Section visibility
+      function showSection(id) {
+        [
+          'uploadSection',
+          'processingSection',
+          'resultsSection',
+          'successSection',
+          'errorSection',
+        ].forEach(s => document.getElementById(s).classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+      }
+
+      function showError(msg) {
+        document.getElementById('errorMessage').textContent = msg;
+        showSection('errorSection');
+      }
+
+      function resetUpload() {
+        showSection('uploadSection');
+        document.getElementById('textInput').value = '';
+        document.getElementById('resultAmount').value = '';
+        document.getElementById('resultDate').value = '';
+        document.getElementById('resultPayee').value = '';
+        document.getElementById('resultNotes').value = '';
+        document.getElementById('resultConfidence').textContent = '-';
+      }
+
+      // File upload handler
+      async function handleFileUpload(input) {
+        const file = input.files[0];
+        if (!file) return;
+        input.value = '';
+
+        showSection('processingSection');
+
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+
+          const res = await apiFetch('/bill-upload/upload-bill', {
+            method: 'POST',
+            body: formData,
+          });
+
+          const data = await res.json();
+          if (data.status === 'ok' && data.data) {
+            populateResults(data.data.extracted);
+            showSection('resultsSection');
+          } else {
+            showError(data.reason || 'Failed to extract data from file');
+          }
+        } catch (e) {
+          showError('Upload failed: ' + e.message);
+        }
+      }
+
+      // Text submit handler
+      async function handleTextSubmit() {
+        const text = document.getElementById('textInput').value.trim();
+        if (!text) return;
+
+        showSection('processingSection');
+
+        try {
+          const res = await apiFetch('/bill-upload/parse-text', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text }),
+          });
+
+          const data = await res.json();
+          if (data.status === 'ok' && data.data) {
+            populateResults(data.data.extracted);
+            showSection('resultsSection');
+          } else {
+            showError(data.reason || 'Failed to extract data from text');
+          }
+        } catch (e) {
+          showError('Parse failed: ' + e.message);
+        }
+      }
+
+      // Populate results form
+      function populateResults(extracted) {
+        if (extracted.amount != null) {
+          document.getElementById('resultAmount').value = (
+            Math.abs(extracted.amount) / 100
+          ).toFixed(2);
+        }
+        if (extracted.date) {
+          document.getElementById('resultDate').value = extracted.date;
+        } else {
+          document.getElementById('resultDate').value = new Date()
+            .toISOString()
+            .split('T')[0];
+        }
+        if (extracted.payee_name) {
+          document.getElementById('resultPayee').value = extracted.payee_name;
+        }
+        if (extracted.notes) {
+          document.getElementById('resultNotes').value = extracted.notes;
+        }
+        if (extracted.confidence != null) {
+          document.getElementById('resultConfidence').textContent =
+            Math.round(extracted.confidence * 100) + '%';
+        }
+      }
+
+      // Save transaction
+      async function saveTransaction() {
+        const amountStr = document.getElementById('resultAmount').value;
+        const date = document.getElementById('resultDate').value;
+        const payee = document.getElementById('resultPayee').value;
+        const notes = document.getElementById('resultNotes').value;
+        const accountId = document.getElementById('resultAccount').value;
+
+        if (!amountStr || !date || !accountId) {
+          alert('Please fill in amount, date, and select an account.');
+          return;
+        }
+
+        const amount = -Math.round(parseFloat(amountStr) * 100); // Negative for expense
+
+        showSection('processingSection');
+
+        try {
+          const res = await apiFetch('/bill-upload/create-transaction', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accountId,
+              amount,
+              date,
+              payee_name: payee,
+              notes,
+            }),
+          });
+
+          const data = await res.json();
+          if (data.status === 'ok') {
+            showSection('successSection');
+          } else {
+            showError(data.reason || 'Failed to save transaction');
+          }
+        } catch (e) {
+          showError('Save failed: ' + e.message);
+        }
+      }
+    </script>
+  </body>
+</html>

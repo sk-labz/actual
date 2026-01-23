@@ -18,6 +18,8 @@ export type ServerHandlers = {
 
   'get-server-url': () => Promise<string | null>;
 
+  'get-user-token': () => Promise<string | null>;
+
   'set-server-url': (arg: {
     url: string;
     validate?: boolean;

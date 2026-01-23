@@ -14,7 +14,10 @@ import {
   SvgTuning,
   SvgWallet,
 } from '@actual-app/components/icons/v1';
-import { SvgCalendar3 } from '@actual-app/components/icons/v2';
+import {
+  SvgCalendar3,
+  SvgUploadThickBottom,
+} from '@actual-app/components/icons/v2';
 import { View } from '@actual-app/components/view';
 
 import { Item } from './Item';
@@ -53,6 +56,11 @@ export function PrimaryButtons() {
       <Item title={t('Dashboard')} Icon={SvgDashboard} to="/dashboard" />
       <Item title={t('Reports')} Icon={SvgReports} to="/reports" />
       <Item title={t('Schedules')} Icon={SvgCalendar3} to="/schedules" />
+      <Item
+        title={t('Bill Upload')}
+        Icon={SvgUploadThickBottom}
+        to="/bill-upload"
+      />
       <Item
         title={t('More')}
         Icon={isOpen ? SvgCheveronDown : SvgCheveronRight}

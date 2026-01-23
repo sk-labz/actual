@@ -64,6 +64,7 @@
     "pikaday": "1.8.2",
     "promise-retry": "^2.0.1",
     "prop-types": "^15.8.1",
+    "qrcode.react": "^4.2.0",
     "re-resizable": "^6.11.2",
     "react": "19.2.3",
     "react-aria": "^3.45.0",

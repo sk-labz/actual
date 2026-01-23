@@ -98,7 +98,11 @@ type SpecializedWidget =
   | MarkdownWidget
   | SummaryWidget
   | CalendarWidget
-  | FormulaWidget;
+  | FormulaWidget
+  | NetWorthSummaryWidget
+  | SpendingByCategoryWidget
+  | BudgetProgressWidget
+  | RecentTransactionsWidget;
 export type Widget = SpecializedWidget | CustomReportWidget;
 export type NewWidget = Omit<Widget, 'id' | 'tombstone' | 'dashboard_page_id'>;
 
@@ -176,5 +180,49 @@ export type FormulaWidget = AbstractWidget<
         timeFrame?: TimeFrame;
       }
     >;
+  } | null
+>;
+
+// Custom Dashboard Widget Types
+export type NetWorthSummaryWidget = AbstractWidget<
+  'net-worth-summary',
+  {
+    name?: string;
+    showSparkline?: boolean;
+    sparklineMonths?: number;
+    conditions?: RuleConditionEntity[];
+    conditionsOp?: 'and' | 'or';
+  } | null
+>;
+
+export type SpendingByCategoryWidget = AbstractWidget<
+  'spending-by-category',
+  {
+    name?: string;
+    chartType?: 'pie' | 'bar';
+    categoryIds?: string[];
+    excludeCategoryIds?: string[];
+    month?: string;
+    limit?: number;
+  } | null
+>;
+
+export type BudgetProgressWidget = AbstractWidget<
+  'budget-progress',
+  {
+    name?: string;
+    month?: string;
+    showCategories?: boolean;
+    categoryIds?: string[];
+  } | null
+>;
+
+export type RecentTransactionsWidget = AbstractWidget<
+  'recent-transactions',
+  {
+    name?: string;
+    count?: number;
+    accountId?: string;
+    showCategory?: boolean;
   } | null
 >;

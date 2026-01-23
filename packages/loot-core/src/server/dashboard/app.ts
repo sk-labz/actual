@@ -39,6 +39,10 @@ function isWidgetType(type: string): type is Widget['type'] {
     'calendar-card',
     'formula-card',
     'custom-report',
+    'net-worth-summary',
+    'spending-by-category',
+    'budget-progress',
+    'recent-transactions',
   ].includes(type);
 }
 

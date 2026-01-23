@@ -1,0 +1,18 @@
+###################################################
+# Docker compose for model_a deployment
+# Uses suffix _a for naming and port suffix 1
+# (model_b will use _b and port suffix 2)
+###################################################
+
+services:
+  actual-development_a:
+    build: .
+    image: actual-development_a
+    container_name: actual-dev_a
+    environment:
+      - HTTPS
+    ports:
+      - '3001:3001'
+    volumes:
+      - '.:/app'
+    restart: 'no'

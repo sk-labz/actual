@@ -6,40 +6,74 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEST_DIR="$ROOT_DIR/packages/desktop-electron/extra-resources/mac"
 
-CLOUDFLARED_VERSION="2024.12.2"
+CLOUDFLARED_VERSION="${CLOUDFLARED_VERSION:-2026.1.1}"
 BASE_URL="https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}"
 
 download_binary() {
   local arch=$1
-  local url=$2
+  local filename=$2
   local dest="$DEST_DIR/$arch/cloudflared"
 
   mkdir -p "$DEST_DIR/$arch"
 
   if [ -f "$dest" ]; then
-    echo "cloudflared ($arch) already exists at $dest, skipping download"
-    return 0
+    local size=$(wc -c < "$dest" | tr -d ' ')
+    if [ "$size" -gt 1000000 ]; then
+      echo "cloudflared ($arch) already exists at $dest (${size} bytes), skipping download"
+      return 0
+    else
+      echo "cloudflared ($arch) exists but is too small (${size} bytes), re-downloading..."
+      rm -f "$dest"
+    fi
   fi
+
+  local url="${BASE_URL}/${filename}"
+  local tmpfile=$(mktemp)
 
   echo "Downloading cloudflared ${CLOUDFLARED_VERSION} for macOS ${arch}..."
 
   if command -v curl &> /dev/null; then
-    curl -L -o "$dest" "$url"
+    curl -L -o "$tmpfile" "$url"
   elif command -v wget &> /dev/null; then
-    wget -O "$dest" "$url"
+    wget -O "$tmpfile" "$url"
   else
     echo "Error: neither curl nor wget found" >&2
     exit 1
   fi
 
+  # Check if download succeeded (file should be > 1MB)
+  local dlsize=$(wc -c < "$tmpfile" | tr -d ' ')
+  if [ "$dlsize" -lt 100000 ]; then
+    echo "Error: downloaded file is too small (${dlsize} bytes). Download may have failed." >&2
+    rm -f "$tmpfile"
+    exit 1
+  fi
+
+  # Extract from .tgz if applicable
+  if [[ "$filename" == *.tgz ]]; then
+    echo "Extracting cloudflared from archive..."
+    tar -xzf "$tmpfile" -C "$DEST_DIR/$arch" cloudflared
+    rm -f "$tmpfile"
+  else
+    mv "$tmpfile" "$dest"
+  fi
+
+  # Validate extracted binary
+  local size=$(wc -c < "$dest" | tr -d ' ')
+  if [ "$size" -lt 1000000 ]; then
+    echo "Error: extracted binary is too small (${size} bytes)." >&2
+    rm -f "$dest"
+    exit 1
+  fi
+
   chmod +x "$dest"
-  echo "Downloaded cloudflared ($arch) to $dest"
+  echo "Downloaded cloudflared ($arch) to $dest (${size} bytes)"
 }
 
 # Download arm64 (Apple Silicon)
-download_binary "arm64" "${BASE_URL}/cloudflared-darwin-arm64"
+download_binary "arm64" "cloudflared-darwin-arm64.tgz"
 
 # Download x64 (Intel)
-download_binary "x64" "${BASE_URL}/cloudflared-darwin-amd64"
+download_binary "x64" "cloudflared-darwin-amd64.tgz"
 
 echo "All cloudflared binaries downloaded successfully."

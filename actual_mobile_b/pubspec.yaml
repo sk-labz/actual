@@ -1,0 +1,80 @@
+name: actual_mobile_b
+description: "Actual Budget Mobile App - Version B"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.3
+
+dependencies:
+  # Routing
+  auto_route: ^9.2.2
+
+  # Network
+  dio: ^5.8.0+1
+
+  # Equality
+  equatable: ^2.0.7
+
+  # Theme
+  flex_color_scheme: ^8.1.0
+
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_bloc: ^9.0.0
+
+  # Environment config
+  flutter_dotenv: ^5.2.1
+
+  # Hooks for widgets
+  flutter_hooks: ^0.20.5
+
+  # Dependency injection
+  get_it: ^8.0.3
+
+  # Persistent state management
+  hydrated_bloc: ^10.0.0
+
+  # App data directories
+  path_provider: ^2.1.5
+
+  # Network logging
+  pretty_dio_logger: ^1.4.0
+
+  # Secure storage for auth tokens
+  flutter_secure_storage: ^9.2.4
+
+  # Shared preferences with prefix support
+  shared_preferences: ^2.3.5
+
+  # JSON annotation (runtime dependency for generated models)
+  json_annotation: ^4.9.0
+
+  # QR code scanning (7.x uses Apple Vision API, supports arm64 simulator)
+  mobile_scanner: ^7.0.0
+
+dev_dependencies:
+  # Route generation
+  auto_route_generator: ^9.0.0
+
+  # BLoC testing
+  bloc_test: ^10.0.0
+
+  build_runner: ^2.4.13
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+  # JSON model generation
+  json_serializable: ^6.8.0
+
+  # Mocking
+  mockito: ^5.4.4
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - .env

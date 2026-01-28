@@ -582,6 +582,9 @@ export type Modal =
         categoryId: CategoryEntity['id'];
         templates: Template[];
       };
+    }
+  | {
+      name: 'mobile-connect';
     };
 
 type OpenAccountCloseModalPayload = {

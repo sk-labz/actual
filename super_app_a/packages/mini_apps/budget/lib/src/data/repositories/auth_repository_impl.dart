@@ -1,10 +1,7 @@
+import 'package:core/core.dart';
 import '../../config/constants/storage_keys.dart';
-import 'package:core/src/exceptions/app_exception.dart';
-import 'package:core/src/network/dio_client.dart';
-import 'package:core/src/utils/result.dart';
 import '../../domain/entities/server_connection_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../datasources/local/local_storage_service.dart';
 import '../datasources/remote/actual_api_service.dart';
 
 class AuthRepositoryImpl implements AuthRepository {

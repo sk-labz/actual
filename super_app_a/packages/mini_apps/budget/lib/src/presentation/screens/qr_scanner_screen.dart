@@ -19,22 +19,18 @@ class QrScannerScreen extends StatefulWidget {
 
 class _QrScannerScreenState extends State<QrScannerScreen> {
   final MobileScannerController _controller = MobileScannerController();
-  StreamSubscription<BarcodeCapture>? _subscription;
   bool _isProcessing = false;
 
   @override
   void initState() {
     super.initState();
-    _subscription = _controller.barcodes.listen(_onDetect);
     unawaited(_controller.start());
   }
 
   @override
-  Future<void> dispose() async {
-    await _subscription?.cancel();
-    _subscription = null;
+  void dispose() {
+    _controller.dispose();
     super.dispose();
-    await _controller.dispose();
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -96,6 +92,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
           children: [
             MobileScanner(
               controller: _controller,
+              onDetect: _onDetect,
             ),
             // Scan overlay
             Center(

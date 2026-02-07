@@ -1,4 +1,4 @@
 library budget;
 
-// Export only the public API
-export 'src/budget_app.dart';
+// Export public API (to be implemented in later segments)
+// export 'src/budget_app.dart';

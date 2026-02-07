@@ -1,7 +1,5 @@
 import 'package:core/core.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/datasources/remote/actual_api_service.dart';
 import 'data/datasources/sample/sample_data_service.dart';
@@ -22,16 +20,23 @@ import 'presentation/cubits/auth/auth_cubit.dart';
 import 'presentation/cubits/budget/budget_view_cubit.dart';
 import 'presentation/cubits/transactions/account_transactions_cubit.dart';
 
+// Global injector reference for budget mini-app
+// This will be set during initialization
+late final GetIt injector;
+
 Future<void> initBudgetDependencies(
-  GetIt injector,
+  GetIt budgetInjector,
   LocalStorageService storageService,
 ) async {
+  // Set the global injector reference
+  injector = budgetInjector;
+
   // ── External (from shell) ──
   // Storage service is already registered in shell injector
 
-  // Get external dependencies
-  final sharedPrefs = await SharedPreferences.getInstance();
-  final secureStorage = const FlutterSecureStorage();
+  // External dependencies available if needed
+  // final sharedPrefs = await SharedPreferences.getInstance();
+  // final secureStorage = const FlutterSecureStorage();
 
   // ── Network ──
   injector.registerLazySingleton<DioClient>(DioClient.new);

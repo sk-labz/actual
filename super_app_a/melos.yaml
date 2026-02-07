@@ -1,0 +1,46 @@
+name: super_app_a
+repository: https://github.com/your-org/super_app_a
+
+packages:
+  - packages/**
+
+command:
+  bootstrap:
+    runPubGetInParallel: false
+
+scripts:
+  analyze:
+    exec: flutter analyze
+    description: Run flutter analyze in all packages
+
+  test:
+    exec: flutter test
+    packageFilters:
+      dirExists: test
+    description: Run flutter tests in all packages
+
+  clean:
+    exec: flutter clean
+    description: Clean all packages
+
+  format:
+    exec: dart format lib/ test/
+    description: Format code in all packages
+
+  run:shell:
+    run: flutter run -d "iPhone 16 Pro"
+    packageFilters:
+      scope: shell
+    description: Run shell app on iPhone 16 Pro emulator
+
+  build:ios:
+    run: flutter build ios --release
+    packageFilters:
+      scope: shell
+    description: Build iOS release for shell
+
+  gen:routes:
+    exec: flutter pub run build_runner build --delete-conflicting-outputs
+    packageFilters:
+      dependsOn: auto_route
+    description: Generate routes for packages using AutoRoute

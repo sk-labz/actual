@@ -1,5 +1,11 @@
 # Authenticating With an OpenID Provider
 
+:::info
+This page also covers [SAML 2.0](#saml-20), [group → role mapping](#group--role-mapping),
+[multiple SSO providers](#single-sign-on-multiple-providers), and
+[SCIM provisioning](#scim-20-provisioning) for enterprise deployments.
+:::
+
 ## Setup
 
 :::info
@@ -178,3 +184,156 @@ Use `oauth2` for providers like GitHub that don't fully support OpenID discovery
 :::tip
 Configuring the OpenID provider from options supports discovery; otherwise, use [file configuration](oauth-auth#config-using-configuration-file)
 :::
+
+## Group → Role Mapping
+
+OpenID Connect and SAML 2.0 providers can automatically assign the `Admin`/`Basic`
+role based on a user's group memberships, instead of (or in addition to) managing
+roles manually from the user directory.
+
+To enable this, add a `roleMapping` block alongside the provider configuration:
+
+```json title="config.json"
+"roleMapping": {
+  "enabled": true,
+  "groupsAttribute": "groups",
+  "defaultRole": "BASIC",
+  "syncOnLogin": true,
+  "rules": [
+    { "group": "finance-admins", "role": "ADMIN" },
+    { "group": "finance-users", "role": "BASIC" }
+  ]
+}
+```
+
+- **`groupsAttribute`**: name of the OIDC claim, SAML attribute, or SCIM group
+  `displayName` that lists the user's groups.
+- **`rules`**: an ordered list of `{ "group": "...", "role": "ADMIN" | "BASIC" }`.
+  The first matching group wins.
+- **`defaultRole`**: applied when no rule matches.
+- **`syncOnLogin`**: when `true` (default), the role is re-evaluated on every
+  login, not just the first time the user is provisioned. The server owner
+  always keeps the `Admin` role, regardless of mapping.
+
+When configuring via environment variables, prefix with `ACTUAL_OPENID_` (for the
+OpenID provider) or `ACTUAL_SAML_` (for the SAML provider):
+
+- `ACTUAL_OPENID_ROLE_MAPPING_ENABLED` / `ACTUAL_SAML_ROLE_MAPPING_ENABLED`
+- `ACTUAL_OPENID_ROLE_MAPPING_GROUPS_ATTRIBUTE` / `ACTUAL_SAML_ROLE_MAPPING_GROUPS_ATTRIBUTE`
+- `ACTUAL_OPENID_ROLE_MAPPING_DEFAULT_ROLE` / `ACTUAL_SAML_ROLE_MAPPING_DEFAULT_ROLE`
+- `ACTUAL_OPENID_ROLE_MAPPING_SYNC_ON_LOGIN` / `ACTUAL_SAML_ROLE_MAPPING_SYNC_ON_LOGIN`
+- `ACTUAL_OPENID_ROLE_MAPPING_RULES` / `ACTUAL_SAML_ROLE_MAPPING_RULES` - a JSON
+  array, e.g. `[{"group":"finance-admins","role":"ADMIN"}]`
+
+When configuring from the UI, the same options are available in an "Advanced"
+section of the OpenID/SAML provider form.
+
+## SAML 2.0
+
+:::info
+This feature requires use of [Actual Server](../config/)
+:::
+
+In addition to OpenID Connect, Actual supports SAML 2.0 for single sign-on,
+including group → role mapping and SCIM provisioning (see below).
+
+### Configuration Using a Configuration File
+
+```json title="config.json"
+"saml": {
+  "enabled": true,
+  "displayName": "Acme SSO",
+  "entryPoint": "IdP single sign-on URL",
+  "idpIssuer": "IdP entity ID / issuer (optional)",
+  "cert": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+  "server_hostname": "your Actual Server URL (so the IdP redirects you to this)",
+  "signatureAlgorithm": "sha256",
+  "wantAssertionsSigned": true,
+  "roleMapping": { "...": "see Group → Role Mapping above" }
+}
+```
+
+### Configuration Using Environment Variables
+
+- `ACTUAL_SAML_ENABLED`: set to `true` to bootstrap a SAML provider from these
+  environment variables on startup.
+- `ACTUAL_SAML_DISPLAY_NAME`: name shown on the login screen's sign-in button.
+- `ACTUAL_SAML_ENTRY_POINT`: the IdP's SAML single sign-on URL.
+- `ACTUAL_SAML_IDP_ISSUER`: the IdP's entity ID / issuer (optional - when set,
+  the `<Issuer>` on the response is verified against this value).
+- `ACTUAL_SAML_CERT`: the IdP's signing certificate (PEM-encoded X.509).
+- `ACTUAL_SAML_SERVER_HOSTNAME`: your Actual Server URL.
+- `ACTUAL_SAML_CALLBACK_URL`: override the SP ACS URL (optional - defaults to
+  `<server_hostname>/saml/acs/<providerId>`).
+- `ACTUAL_SAML_IDENTIFIER_FORMAT`: NameID format requested from the IdP (optional).
+- `ACTUAL_SAML_SIGNATURE_ALGORITHM`: `sha1`, `sha256` (default), or `sha512`.
+- `ACTUAL_SAML_WANT_ASSERTIONS_SIGNED`: require the IdP to sign assertions
+  (default `true`).
+
+### Service Provider details
+
+When configuring your IdP, you'll need:
+
+- **ACS / Reply URL**: `<server_hostname>/saml/acs/<providerId>`
+- **Entity ID / Identifier**: `<server_hostname>/saml/metadata/<providerId>`
+- **SP Metadata**: served as XML at the Entity ID URL above
+
+For the provider configured via `config.json`/environment variables,
+`<providerId>` is `config-saml`. For additional providers configured from the
+UI (see below), the ACS URL/Entity ID/metadata URL are shown after saving the
+provider.
+
+:::tip
+Register the **ACS URL** above with your IdP as the SAML response recipient/
+destination, and the **Entity ID** as the audience for the assertion.
+:::
+
+## Single Sign-On (Multiple Providers)
+
+Beyond the single OpenID/SAML configuration above, administrators can configure
+additional OIDC and SAML providers from **Settings → Single Sign-On → Manage SSO
+providers**. Each active provider appears as a "Sign in with ..." button on the
+login screen, alongside password login and the legacy OpenID configuration.
+
+For each additional provider you can configure:
+
+- Provider-specific connection details (issuer/client/cert/etc.)
+- [Group → role mapping](#group--role-mapping)
+- Whether the provider is active (selectable on the login screen)
+
+## SCIM 2.0 Provisioning
+
+:::info
+SCIM provisioning is disabled by default. Enable it on the server with
+`ACTUAL_SCIM_ENABLED=true` (or `"scim": { "enabled": true }` in `config.json`).
+:::
+
+Once enabled, each configured SSO provider (OpenID or SAML) can have one or more
+SCIM bearer tokens, generated from **Settings → Single Sign-On → SCIM** for that
+provider.
+
+- **Base URL**: `<server_hostname>/scim/v2`
+- Implements the `Users` and `Groups` resources (RFC 7643/RFC 7644), including
+  `PATCH` operations for deactivating users and managing group membership.
+- Users and groups provisioned via a token are scoped to that token's provider.
+- Group membership changes made via SCIM feed directly into that provider's
+  [group → role mapping](#group--role-mapping) - role changes take effect
+  immediately, without waiting for the user's next login.
+
+:::tip
+SCIM-provisioned users are linked to SSO logins automatically: if a user later
+signs in via that provider with the same external ID/subject SCIM used to
+create them, they're matched to the same Actual account.
+:::
+
+## Session Hardening
+
+A few optional settings harden session/token handling for all login methods:
+
+- `ACTUAL_SESSION_IDLE_TIMEOUT_MINUTES`: invalidate a session after this many
+  minutes of inactivity. `0` (default) disables idle-timeout enforcement.
+- `ACTUAL_SESSION_BIND_TO_IP`: when `true`, sessions are bound to the IP address
+  and User-Agent that created them, and are rejected if either changes.
+
+OpenID/SAML logins additionally validate a `nonce` (when the IdP returns one)
+and reject replayed SAML responses/assertions.

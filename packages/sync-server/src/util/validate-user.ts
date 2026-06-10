@@ -1,7 +1,7 @@
 import { type Request, type Response } from 'express';
 import ipaddr from 'ipaddr.js';
 
-import { getSession } from '../account-db';
+import { deleteSession, getSession, touchSession } from '../account-db';
 import { config } from '../load-config';
 
 export const TOKEN_EXPIRATION_NEVER = -1;
@@ -37,6 +37,49 @@ export function validateSession(req: Request, res: Response) {
     });
     return null;
   }
+
+  const now = Math.floor(Date.now() / 1000);
+  const ip = req.ip ?? req.socket?.remoteAddress ?? null;
+  const userAgent = (req.headers['user-agent'] as string | undefined) ?? null;
+
+  // Idle session timeout (opt-in via `session.idleTimeoutMinutes`). Sessions
+  // created before this column existed have `last_seen_at == null` and are
+  // simply backfilled below rather than being treated as already-idle.
+  const idleTimeoutMinutes = config.get('session.idleTimeoutMinutes') || 0;
+  if (
+    idleTimeoutMinutes > 0 &&
+    session.last_seen_at &&
+    now - session.last_seen_at > idleTimeoutMinutes * 60
+  ) {
+    deleteSession(token);
+    res.status(401);
+    res.send({
+      status: 'error',
+      reason: 'token-expired',
+      details: 'session-idle-timeout',
+    });
+    return null;
+  }
+
+  // Optional session binding (opt-in via `session.bindToIp`). Sessions with no
+  // recorded IP/user-agent yet (created before this column existed, or before
+  // the first authenticated request) are bound on first use below.
+  if (config.get('session.bindToIp')) {
+    const ipMismatch = session.ip_address && session.ip_address !== ip;
+    const uaMismatch = session.user_agent && session.user_agent !== userAgent;
+
+    if (ipMismatch || uaMismatch) {
+      res.status(401);
+      res.send({
+        status: 'error',
+        reason: 'unauthorized',
+        details: 'session-binding-mismatch',
+      });
+      return null;
+    }
+  }
+
+  touchSession(token, { now, ip, userAgent });
 
   return session;
 }

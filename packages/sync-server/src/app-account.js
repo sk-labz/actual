@@ -13,8 +13,18 @@ import {
 } from './account-db';
 import { isValidRedirectUrl, loginWithOpenIdSetup } from './accounts/openid';
 import { changePassword, loginWithPassword } from './accounts/password';
+import { getActiveProviders } from './accounts/sso-providers';
 import { errorMiddleware, requestLoggerMiddleware } from './util/middlewares';
 import { validateAuthHeader, validateSession } from './util/validate-user';
+
+function ssoProviderSummaries() {
+  return getActiveProviders().map(provider => ({
+    id: provider.id,
+    type: provider.type,
+    displayName:
+      provider.displayName || (provider.type === 'saml' ? 'SAML' : 'OpenID'),
+  }));
+}
 
 const app = express();
 app.use(express.json());
@@ -41,6 +51,10 @@ app.get('/needs-bootstrap', (req, res) => {
           : getLoginMethod(),
       availableLoginMethods,
       multiuser: getActiveLoginMethod() === 'openid',
+      // Additional OIDC and SAML providers configured via the SSO provider
+      // management UI (see app-openid.js / app-saml.ts). These are shown as
+      // extra sign-in options alongside `availableLoginMethods` above.
+      providers: ssoProviderSummaries(),
     },
   });
 });
@@ -57,7 +71,7 @@ app.post('/bootstrap', async (req, res) => {
 
 app.get('/login-methods', (req, res) => {
   const methods = listLoginMethods();
-  res.send({ status: 'ok', methods });
+  res.send({ status: 'ok', methods, providers: ssoProviderSummaries() });
 });
 
 app.post('/login', async (req, res) => {
@@ -84,7 +98,13 @@ app.post('/login', async (req, res) => {
       break;
     }
     case 'openid': {
-      if (!isValidRedirectUrl(req.body.returnUrl)) {
+      // `providerId` selects one of the additional OIDC providers configured
+      // in `sso_providers` (see app-openid.js's /providers endpoints). When
+      // omitted, the legacy single-provider configuration is used, exactly
+      // as before.
+      const { providerId } = req.body;
+
+      if (!isValidRedirectUrl(req.body.returnUrl, providerId)) {
         res
           .status(400)
           .send({ status: 'error', reason: 'Invalid redirect URL' });
@@ -94,6 +114,7 @@ app.post('/login', async (req, res) => {
       const { error, url } = await loginWithOpenIdSetup(
         req.body.returnUrl,
         req.body.password,
+        providerId,
       );
       if (error) {
         res.status(400).send({ status: 'error', reason: error });

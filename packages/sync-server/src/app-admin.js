@@ -1,7 +1,14 @@
+import { createHash } from 'node:crypto';
+
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
-import { isAdmin } from './account-db';
+import {
+  deleteSession,
+  getUserInfo,
+  isAdmin,
+  listSessions,
+} from './account-db';
 import * as UserService from './services/user-service';
 import {
   errorMiddleware,
@@ -406,5 +413,66 @@ app.post(
     res.status(200).send({ status: 'ok', data: {} });
   },
 );
+
+// Sessions are identified to admins/clients by a fingerprint (truncated hash
+// of the token) rather than the raw token, so listing sessions doesn't itself
+// become a way to harvest live session tokens.
+function sessionFingerprint(token) {
+  return createHash('sha256').update(token).digest('hex').slice(0, 16);
+}
+
+app.get('/sessions', validateSessionMiddleware, (req, res) => {
+  if (!isAdmin(res.locals.user_id)) {
+    res.status(403).send({
+      status: 'error',
+      reason: 'forbidden',
+      details: 'permission-not-found',
+    });
+    return;
+  }
+
+  const sessions = listSessions().map(session => {
+    const user = getUserInfo(session.user_id) || {};
+    return {
+      id: sessionFingerprint(session.token),
+      userId: session.user_id,
+      userName: user.user_name,
+      displayName: user.display_name,
+      authMethod: session.auth_method,
+      providerId: session.provider_id,
+      expiresAt: session.expires_at,
+      createdAt: session.created_at,
+      lastSeenAt: session.last_seen_at,
+      ipAddress: session.ip_address,
+      userAgent: session.user_agent,
+      current: session.token === res.locals.token,
+    };
+  });
+
+  res.json({ status: 'ok', data: sessions });
+});
+
+app.delete('/sessions/:id', validateSessionMiddleware, (req, res) => {
+  if (!isAdmin(res.locals.user_id)) {
+    res.status(403).send({
+      status: 'error',
+      reason: 'forbidden',
+      details: 'permission-not-found',
+    });
+    return;
+  }
+
+  const session = listSessions().find(
+    s => sessionFingerprint(s.token) === req.params.id,
+  );
+
+  if (!session) {
+    res.status(404).send({ status: 'error', reason: 'session-not-found' });
+    return;
+  }
+
+  deleteSession(session.token);
+  res.send({ status: 'ok', data: {} });
+});
 
 app.use(errorMiddleware);

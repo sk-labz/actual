@@ -178,6 +178,18 @@ export function getOpenIdErrors(reason: string) {
       return t(
         'Unable to enable OpenID. Please update the config.json file in this case.',
       );
+    case 'missing-issuer-or-discoveryURL':
+      return t('Please provide an issuer or discovery URL.');
+    case 'missing-issuer-endpoints':
+      return t(
+        'Please provide the authorization, token, and userinfo endpoints.',
+      );
+    case 'missing-client-id':
+      return t('Please provide a client ID.');
+    case 'missing-client-secret':
+      return t('Please provide a client secret.');
+    case 'missing-server-hostname':
+      return t('Please provide a valid server URL.');
     default:
       return t(
         'An internal error occurred, sorry! Visit https://actualbudget.org/contact/ for support. (ref: {{reason}})',
@@ -206,6 +218,10 @@ export function getSsoErrors(reason: string) {
       return t('This configuration is not valid. Please check it again.');
     case 'missing-issuer-or-discoveryURL':
       return t('Please provide an issuer or discovery URL.');
+    case 'missing-issuer-endpoints':
+      return t(
+        'Please provide the authorization, token, and userinfo endpoints.',
+      );
     case 'missing-client-id':
       return t('Please provide a client ID.');
     case 'missing-client-secret':

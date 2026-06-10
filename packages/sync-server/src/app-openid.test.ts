@@ -149,6 +149,17 @@ describe('admin: /providers', () => {
         omit(oidcProviderConfig(), 'server_hostname'),
         'missing-server-hostname',
       ],
+      [
+        oidcProviderConfig({
+          issuer: {
+            name: 'https://github.com',
+            authorization_endpoint: 'https://github.com/login/oauth/authorize',
+            token_endpoint: '',
+            userinfo_endpoint: 'https://api.github.com/user',
+          },
+        }),
+        'missing-issuer-endpoints',
+      ],
     ];
 
     for (const [providerConfig, reason] of cases) {
@@ -164,6 +175,36 @@ describe('admin: /providers', () => {
       expect(res.statusCode).toBe(400);
       expect(res.body.reason).toBe(reason);
     }
+  });
+
+  it('accepts a manually-configured (non-discovery) provider like GitHub', async () => {
+    const githubConfig = oidcProviderConfig({
+      issuer: {
+        name: 'https://github.com',
+        authorization_endpoint: 'https://github.com/login/oauth/authorize',
+        token_endpoint: 'https://github.com/login/oauth/access_token',
+        userinfo_endpoint: 'https://api.github.com/user',
+      },
+      authMethod: 'oauth2',
+    });
+
+    const res = await request(app)
+      .post('/providers')
+      .set('x-actual-token', ADMIN_SESSION_TOKEN)
+      .send({
+        displayName: 'GitHub',
+        config: githubConfig,
+        roleMapping: ROLE_MAPPING,
+        active: true,
+      });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.config.authMethod).toBe('oauth2');
+    expect(res.body.data.config.issuer.authorization_endpoint).toBe(
+      'https://github.com/login/oauth/authorize',
+    );
+
+    providerId = res.body.data.id;
   });
 
   it('creates, lists, toggles, and deletes a provider', async () => {

@@ -13,12 +13,20 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
-import { type OpenIdConfig, type RoleMapping } from 'loot-core/types/models';
+import {
+  type OpenIdAuthMethod,
+  type OpenIdConfig,
+  type RoleMapping,
+} from 'loot-core/types/models';
 
 import { DEFAULT_ROLE_MAPPING, RoleMappingEditor } from './RoleMappingEditor';
 
 import { Link } from '@desktop-client/components/common/Link';
-import { FormField, FormLabel } from '@desktop-client/components/forms';
+import {
+  Checkbox,
+  FormField,
+  FormLabel,
+} from '@desktop-client/components/forms';
 import { useServerURL } from '@desktop-client/components/ServerContext';
 
 type OpenIdCallback = (config: OpenIdConfig) => Promise<void>;
@@ -43,7 +51,29 @@ type OpenIdProviderOption = {
   clientSecretDisabled: boolean;
   submitButtonDisabled?: boolean;
   tip: ReactNode;
+  // Manual endpoint configuration, for providers that don't support OIDC
+  // discovery (e.g. GitHub). When set, `manualEndpoints` defaults to `true`
+  // and the fields below pre-fill the endpoint/auth-method form.
+  manualEndpoints?: boolean;
+  issuerName?: string;
+  authorizationEndpoint?: string;
+  tokenEndpoint?: string;
+  userinfoEndpoint?: string;
+  authMethod?: OpenIdAuthMethod;
 };
+
+/**
+ * Best-effort default "issuer" identifier for manually-configured
+ * (non-discovery) providers, derived from the authorization endpoint's
+ * origin when the user hasn't given one explicitly.
+ */
+function defaultIssuerName(authorizationEndpoint: string): string {
+  try {
+    return new URL(authorizationEndpoint).origin;
+  } catch {
+    return authorizationEndpoint;
+  }
+}
 
 export function OpenIdForm({
   onSetOpenId,
@@ -68,13 +98,39 @@ export function OpenIdForm({
   const [roleMapping, setRoleMapping] =
     useState<RoleMapping>(DEFAULT_ROLE_MAPPING);
 
+  // Manual endpoint configuration, for providers without OIDC discovery.
+  const [manualEndpoints, setManualEndpoints] = useState(false);
+  const [issuerName, setIssuerName] = useState('');
+  const [authorizationEndpoint, setAuthorizationEndpoint] = useState('');
+  const [tokenEndpoint, setTokenEndpoint] = useState('');
+  const [userinfoEndpoint, setUserinfoEndpoint] = useState('');
+  const [authMethod, setAuthMethod] = useState<OpenIdAuthMethod>('openid');
+
   useEffect(() => {
     if (openIdData) {
       setProviderName(openIdData.selectedProvider ?? 'other');
-      setIssuer(openIdData.issuer ?? '');
       setClientId(openIdData.client_id ?? '');
       setClientSecret(openIdData.client_secret ?? '');
       setRoleMapping(openIdData.roleMapping ?? DEFAULT_ROLE_MAPPING);
+
+      if (openIdData.issuer && typeof openIdData.issuer === 'object') {
+        setManualEndpoints(true);
+        setIssuerName(openIdData.issuer.name ?? '');
+        setAuthorizationEndpoint(
+          openIdData.issuer.authorization_endpoint ?? '',
+        );
+        setTokenEndpoint(openIdData.issuer.token_endpoint ?? '');
+        setUserinfoEndpoint(openIdData.issuer.userinfo_endpoint ?? '');
+        setAuthMethod(openIdData.authMethod ?? 'oauth2');
+      } else {
+        setManualEndpoints(false);
+        setIssuer(
+          (typeof openIdData.issuer === 'string' ? openIdData.issuer : '') ||
+            openIdData.discoveryURL ||
+            '',
+        );
+        setAuthMethod(openIdData.authMethod ?? 'openid');
+      }
     }
   }, [openIdData]);
 
@@ -110,6 +166,13 @@ export function OpenIdForm({
       setTip(provider.tip ?? <Text />);
 
       setSubmitButtonDisabled(provider.submitButtonDisabled ?? false);
+
+      setManualEndpoints(provider.manualEndpoints ?? false);
+      setIssuerName(provider.issuerName ?? '');
+      setAuthorizationEndpoint(provider.authorizationEndpoint ?? '');
+      setTokenEndpoint(provider.tokenEndpoint ?? '');
+      setUserinfoEndpoint(provider.userinfoEndpoint ?? '');
+      setAuthMethod(provider.authMethod ?? 'openid');
     }
   };
 
@@ -119,14 +182,30 @@ export function OpenIdForm({
     }
 
     setLoading(true);
-    await onSetOpenId({
+
+    const config: OpenIdConfig = {
       selectedProvider: providerName,
-      discoveryURL: issuer ?? '',
+      discoveryURL: '',
       client_id: clientId ?? '',
       client_secret: clientSecret ?? '',
       server_hostname: serverUrl ?? '',
       roleMapping,
-    });
+    };
+
+    if (manualEndpoints) {
+      config.issuer = {
+        name: issuerName || defaultIssuerName(authorizationEndpoint),
+        authorization_endpoint: authorizationEndpoint,
+        token_endpoint: tokenEndpoint,
+        userinfo_endpoint: userinfoEndpoint,
+      };
+      config.authMethod = authMethod;
+    } else {
+      config.discoveryURL = issuer ?? '';
+      config.authMethod = authMethod;
+    }
+
+    await onSetOpenId(config);
     setLoading(false);
   }
 
@@ -136,45 +215,141 @@ export function OpenIdForm({
         onProviderChange={handleProviderChange}
         defaultValue={providerName}
       />
-      <SpaceBetween
-        direction="vertical"
-        style={{ marginTop: 5, alignItems: 'stretch' }}
+
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginTop: 10,
+          userSelect: 'none',
+        }}
       >
-        <FormField style={{ flex: 1 }}>
-          {!submitButtonDisabled && (
-            <View>
-              <ResponsiveInput
-                id="issuer-field"
-                type="text"
-                value={issuer}
-                placeholder="https://accounts.domain.tld/"
-                onChangeValue={newValue => setIssuer(newValue)}
-              />
-            </View>
-          )}
-        </FormField>
-      </SpaceBetween>
-      <label
-        htmlFor="issuer-field"
+        <Checkbox
+          id="manual-endpoints-field"
+          checked={manualEndpoints}
+          onChange={() => setManualEndpoints(!manualEndpoints)}
+        />
+        <label htmlFor="manual-endpoints-field" style={{ userSelect: 'none' }}>
+          <Trans>
+            This provider doesn't support OIDC discovery (configure endpoints
+            manually)
+          </Trans>
+        </label>
+      </View>
+
+      {!manualEndpoints && (
+        <>
+          <SpaceBetween
+            direction="vertical"
+            style={{ marginTop: 5, alignItems: 'stretch' }}
+          >
+            <FormField style={{ flex: 1 }}>
+              {!submitButtonDisabled && (
+                <View>
+                  <ResponsiveInput
+                    id="issuer-field"
+                    type="text"
+                    value={issuer}
+                    placeholder="https://accounts.domain.tld/"
+                    onChangeValue={newValue => setIssuer(newValue)}
+                  />
+                </View>
+              )}
+            </FormField>
+          </SpaceBetween>
+          <label
+            htmlFor="issuer-field"
+            style={{
+              ...styles.verySmallText,
+              color: theme.pageTextLight,
+              minWidth: '150px',
+              marginTop: 5,
+              marginBottom: 10,
+              maxWidth: '500px',
+            }}
+          >
+            {!submitButtonDisabled && t('The OpenID provider URL.')}{' '}
+          </label>{' '}
+        </>
+      )}
+
+      {manualEndpoints && (
+        <SpaceBetween
+          direction="vertical"
+          style={{ marginTop: 10, alignItems: 'stretch' }}
+        >
+          <FormField style={{ flex: 1 }}>
+            <FormLabel
+              title={t('Authorization endpoint')}
+              htmlFor="authorization-endpoint-field"
+            />
+            <ResponsiveInput
+              id="authorization-endpoint-field"
+              type="text"
+              value={authorizationEndpoint}
+              placeholder="https://provider.tld/oauth/authorize"
+              onChangeValue={setAuthorizationEndpoint}
+              required
+            />
+          </FormField>
+          <FormField style={{ flex: 1 }}>
+            <FormLabel
+              title={t('Token endpoint')}
+              htmlFor="token-endpoint-field"
+            />
+            <ResponsiveInput
+              id="token-endpoint-field"
+              type="text"
+              value={tokenEndpoint}
+              placeholder="https://provider.tld/oauth/access_token"
+              onChangeValue={setTokenEndpoint}
+              required
+            />
+          </FormField>
+          <FormField style={{ flex: 1 }}>
+            <FormLabel
+              title={t('Userinfo endpoint')}
+              htmlFor="userinfo-endpoint-field"
+            />
+            <ResponsiveInput
+              id="userinfo-endpoint-field"
+              type="text"
+              value={userinfoEndpoint}
+              placeholder="https://provider.tld/oauth/userinfo"
+              onChangeValue={setUserinfoEndpoint}
+              required
+            />
+          </FormField>
+          <FormField style={{ flex: 1 }}>
+            <FormLabel
+              title={t('Token response type')}
+              htmlFor="auth-method-field"
+            />
+            <Select
+              id="auth-method-field"
+              options={[
+                ['openid', t('OpenID Connect (returns an ID token)')],
+                ['oauth2', t('OAuth 2.0 (no ID token, e.g. GitHub)')],
+              ]}
+              value={authMethod}
+              onChange={setAuthMethod}
+            />
+          </FormField>
+        </SpaceBetween>
+      )}
+
+      <Text
         style={{
           ...styles.verySmallText,
           color: theme.pageTextLight,
-          minWidth: '150px',
           marginTop: 5,
           marginBottom: 10,
           maxWidth: '500px',
         }}
       >
-        {!submitButtonDisabled && t('The OpenID provider URL.')}{' '}
-        <Text
-          style={{
-            ...styles.verySmallText,
-            color: theme.pageTextLight,
-          }}
-        >
-          {tip}
-        </Text>
-      </label>{' '}
+        {tip}
+      </Text>
+
       <SpaceBetween direction="vertical" style={{ alignItems: 'stretch' }}>
         <FormField style={{ flex: 1 }}>
           <FormLabel title={t('Client ID')} htmlFor="clientid-field" />
@@ -339,25 +514,39 @@ const openIdProviders: (OpenIdProviderOption | typeof Menu.line)[] = [
       value: 'github',
       clientIdRequired: true,
       clientSecretRequired: true,
-      clientSecretDisabled: true,
-      clientIdDisabled: true,
-      submitButtonDisabled: true,
+      clientSecretDisabled: false,
+      clientIdDisabled: false,
+      manualEndpoints: true,
+      issuerName: 'https://github.com',
+      authorizationEndpoint: 'https://github.com/login/oauth/authorize',
+      tokenEndpoint: 'https://github.com/login/oauth/access_token',
+      userinfoEndpoint: 'https://api.github.com/user',
+      authMethod: 'oauth2' as const,
       tip: (
-        <>
-          <Text style={{ color: theme.errorText }}>
+        <Text>
+          <Trans>
+            GitHub doesn't support OIDC discovery, so the endpoints below are
+            pre-filled with GitHub's OAuth URLs and the token response type is
+            set to OAuth 2.0.
+          </Trans>{' '}
+          <Trans>
+            Create an OAuth App in GitHub, then enter its Client ID and Client
+            secret below.
+          </Trans>{' '}
+          <Text style={{ color: theme.warningText }}>
             <Trans>
-              GitHub does not support discovery. You need to configure it in the
-              server.
+              Register the callback URL "&lt;server&gt;/openid/callback" with
+              the GitHub OAuth App.
             </Trans>
           </Text>{' '}
           <Link
             variant="external"
-            to="https://actualbudget.org/docs/"
+            to="https://actualbudget.org/docs/config/oauth-auth#manual-endpoint-configuration-non-discovery-providers"
             linkColor="muted"
           >
             <Trans>Learn more</Trans>
           </Link>
-        </>
+        </Text>
       ),
     },
     {
@@ -396,8 +585,9 @@ const openIdProviders: (OpenIdProviderOption | typeof Menu.line)[] = [
         <Trans>
           Use any OpenId provider of your preference.{' '}
           <Text style={{ color: theme.warningText }}>
-            If your provider does not support discovery, configure it manually
-            from server
+            If your provider does not support discovery, check "This provider
+            doesn't support OIDC discovery" above and configure its endpoints
+            manually.
           </Text>
         </Trans>{' '}
         <Link

@@ -23,10 +23,30 @@ import {
   updateProvider,
 } from './sso-providers';
 
-export async function bootstrapOpenId(configParameter) {
+/**
+ * Validates the common shape of an OIDC provider configuration, shared by
+ * `bootstrapOpenId` (legacy single-provider) and `upsertOidcProvider`
+ * (additional providers). Returns `{ error }` if invalid, or `null`.
+ */
+function validateOidcConfig(configParameter) {
   if (!('issuer' in configParameter) && !('discoveryURL' in configParameter)) {
     return { error: 'missing-issuer-or-discoveryURL' };
   }
+
+  // Providers without OIDC discovery (e.g. GitHub) configure `issuer` as an
+  // explicit set of endpoints rather than a discovery URL string.
+  if (
+    'issuer' in configParameter &&
+    typeof configParameter.issuer === 'object' &&
+    configParameter.issuer !== null
+  ) {
+    const { authorization_endpoint, token_endpoint, userinfo_endpoint } =
+      configParameter.issuer;
+    if (!authorization_endpoint || !token_endpoint || !userinfo_endpoint) {
+      return { error: 'missing-issuer-endpoints' };
+    }
+  }
+
   if (!('client_id' in configParameter)) {
     return { error: 'missing-client-id' };
   }
@@ -35,6 +55,15 @@ export async function bootstrapOpenId(configParameter) {
   }
   if (!('server_hostname' in configParameter)) {
     return { error: 'missing-server-hostname' };
+  }
+
+  return null;
+}
+
+export async function bootstrapOpenId(configParameter) {
+  const validationError = validateOidcConfig(configParameter);
+  if (validationError) {
+    return validationError;
   }
 
   custom.setHttpOptionsDefaults({
@@ -504,17 +533,10 @@ export async function upsertOidcProvider({
   if (!providerConfig || typeof providerConfig !== 'object') {
     return { error: 'invalid-configuration' };
   }
-  if (!('issuer' in providerConfig) && !('discoveryURL' in providerConfig)) {
-    return { error: 'missing-issuer-or-discoveryURL' };
-  }
-  if (!('client_id' in providerConfig)) {
-    return { error: 'missing-client-id' };
-  }
-  if (!('client_secret' in providerConfig)) {
-    return { error: 'missing-client-secret' };
-  }
-  if (!('server_hostname' in providerConfig)) {
-    return { error: 'missing-server-hostname' };
+
+  const validationError = validateOidcConfig(providerConfig);
+  if (validationError) {
+    return validationError;
   }
 
   const normalizedConfig = { ...providerConfig };

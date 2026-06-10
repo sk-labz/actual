@@ -5,7 +5,13 @@ import { send } from 'loot-core/platform/client/fetch';
 import { useDispatch } from '@desktop-client/redux';
 import { loggedIn } from '@desktop-client/users/usersSlice';
 
-export function OpenIdCallback() {
+/**
+ * Token-exchange callback for SSO logins (OIDC and SAML). Registered at both
+ * `/sso-cb` (used by new multi-provider OIDC and all SAML providers) and the
+ * legacy `/openid-cb` path, which IdPs configured against earlier versions of
+ * Actual still redirect to.
+ */
+export function SsoCallback() {
   const dispatch = useDispatch();
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get('token');

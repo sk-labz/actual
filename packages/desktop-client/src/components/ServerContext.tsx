@@ -11,6 +11,7 @@ import { t } from 'i18next';
 
 import { send } from 'loot-core/platform/client/fetch';
 import { type Handlers } from 'loot-core/types/handlers';
+import { type SsoProviderSummary } from 'loot-core/types/models';
 
 import { addNotification } from '@desktop-client/notifications/notificationsSlice';
 import { useDispatch } from '@desktop-client/redux';
@@ -26,6 +27,7 @@ type ServerContextValue = {
   version: string;
   multiuserEnabled: boolean;
   availableLoginMethods: LoginMethod[];
+  ssoProviders: SsoProviderSummary[];
   setURL: (
     url: string,
     opts?: { validate?: boolean },
@@ -40,6 +42,7 @@ const ServerContext = createContext<ServerContextValue>({
   version: '',
   multiuserEnabled: false,
   availableLoginMethods: [],
+  ssoProviders: [],
   setURL: () => Promise.reject(new Error('ServerContext not initialized')),
   refreshLoginMethods: () =>
     Promise.reject(new Error('ServerContext not initialized')),
@@ -72,6 +75,11 @@ export const useLoginMethod = () => {
 export const useAvailableLoginMethods = () =>
   useContext(ServerContext).availableLoginMethods;
 
+// Additional OIDC/SAML providers configured via the "Single Sign-On" admin
+// UI (see app-openid.js / app-saml.ts). Surfaced on the login screen
+// alongside `availableLoginMethods`.
+export const useSsoProviders = () => useContext(ServerContext).ssoProviders;
+
 async function getServerVersion() {
   const result = await send('get-server-version');
   if ('version' in result) {
@@ -97,6 +105,7 @@ export function ServerProvider({ children }: { children: ReactNode }) {
   const [availableLoginMethods, setAvailableLoginMethods] = useState<
     LoginMethod[]
   >([]);
+  const [ssoProviders, setSsoProviders] = useState<SsoProviderSummary[]>([]);
 
   useEffect(() => {
     async function run() {
@@ -125,10 +134,13 @@ export function ServerProvider({ children }: { children: ReactNode }) {
           }),
         );
         setAvailableLoginMethods([]);
+        setSsoProviders([]);
       } else if (data.methods) {
         setAvailableLoginMethods(data.methods);
+        setSsoProviders(data.providers ?? []);
       } else {
         setAvailableLoginMethods([]);
+        setSsoProviders([]);
       }
     }
   }, [dispatch, serverURL]);
@@ -140,6 +152,7 @@ export function ServerProvider({ children }: { children: ReactNode }) {
           if ('hasServer' in data && data.hasServer) {
             setAvailableLoginMethods(data.availableLoginMethods || []);
             setMultiuserEnabled(data.multiuser || false);
+            setSsoProviders(data.providers || []);
           }
         },
       );
@@ -165,6 +178,7 @@ export function ServerProvider({ children }: { children: ReactNode }) {
         url: serverURL,
         multiuserEnabled,
         availableLoginMethods,
+        ssoProviders,
         setURL,
         version: version ? `v${version}` : 'N/A',
         refreshLoginMethods,

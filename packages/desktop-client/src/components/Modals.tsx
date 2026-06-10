@@ -61,8 +61,11 @@ import { PasswordEnableModal } from './modals/PasswordEnableModal';
 import { PayeeAutocompleteModal } from './modals/PayeeAutocompleteModal';
 import { PluggyAiInitialiseModal } from './modals/PluggyAiInitialiseModal';
 import { ScheduledTransactionMenuModal } from './modals/ScheduledTransactionMenuModal';
+import { ScimSettingsModal } from './modals/ScimSettingsModal';
 import { SelectLinkedAccountsModal } from './modals/SelectLinkedAccountsModal';
 import { SimpleFinInitialiseModal } from './modals/SimpleFinInitialiseModal';
+import { SsoProviderFormModal } from './modals/SsoProviderFormModal';
+import { SsoProvidersModal } from './modals/SsoProvidersModal';
 import { TrackingBalanceMenuModal } from './modals/TrackingBalanceMenuModal';
 import { TrackingBudgetMenuModal } from './modals/TrackingBudgetMenuModal';
 import { TrackingBudgetMonthMenuModal } from './modals/TrackingBudgetMonthMenuModal';
@@ -397,6 +400,15 @@ export function Modals() {
 
         case 'enable-password-auth':
           return <PasswordEnableModal key={key} {...modal.options} />;
+
+        case 'sso-providers':
+          return <SsoProvidersModal key={key} />;
+
+        case 'sso-provider-form':
+          return <SsoProviderFormModal key={key} {...modal.options} />;
+
+        case 'scim-settings':
+          return <ScimSettingsModal key={key} {...modal.options} />;
 
         default:
           throw new Error('Unknown modal');

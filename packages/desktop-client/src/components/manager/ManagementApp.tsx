@@ -15,7 +15,7 @@ import { Bootstrap } from './subscribe/Bootstrap';
 import { ChangePassword } from './subscribe/ChangePassword';
 import { Error } from './subscribe/Error';
 import { Login } from './subscribe/Login';
-import { OpenIdCallback } from './subscribe/OpenIdCallback';
+import { SsoCallback } from './subscribe/SsoCallback';
 import { WelcomeScreen } from './WelcomeScreen';
 
 import { setAppState } from '@desktop-client/app/appSlice';
@@ -190,7 +190,10 @@ export function ManagementApp() {
           ) : (
             <Routes>
               <Route path="/login" element={<Login />} />
-              <Route path="/openid-cb" element={<OpenIdCallback />} />
+              <Route path="/sso-cb" element={<SsoCallback />} />
+              {/* Back-compat: IdPs configured against earlier versions of
+                  Actual may still redirect to /openid-cb. */}
+              <Route path="/openid-cb" element={<SsoCallback />} />
               <Route path="/error" element={<Error />} />
               <Route path="/config-server" element={<ConfigServer />} />
               <Route path="/bootstrap" element={<Bootstrap />} />

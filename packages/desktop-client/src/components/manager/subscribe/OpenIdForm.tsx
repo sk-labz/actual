@@ -13,7 +13,9 @@ import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { View } from '@actual-app/components/view';
 
-import { type OpenIdConfig } from 'loot-core/types/models';
+import { type OpenIdConfig, type RoleMapping } from 'loot-core/types/models';
+
+import { DEFAULT_ROLE_MAPPING, RoleMappingEditor } from './RoleMappingEditor';
 
 import { Link } from '@desktop-client/components/common/Link';
 import { FormField, FormLabel } from '@desktop-client/components/forms';
@@ -63,6 +65,8 @@ export function OpenIdForm({
   const [tip, setTip] = useState((<Text />) as ReactNode);
   const [submitButtonDisabled, setSubmitButtonDisabled] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [roleMapping, setRoleMapping] =
+    useState<RoleMapping>(DEFAULT_ROLE_MAPPING);
 
   useEffect(() => {
     if (openIdData) {
@@ -70,6 +74,7 @@ export function OpenIdForm({
       setIssuer(openIdData.issuer ?? '');
       setClientId(openIdData.client_id ?? '');
       setClientSecret(openIdData.client_secret ?? '');
+      setRoleMapping(openIdData.roleMapping ?? DEFAULT_ROLE_MAPPING);
     }
   }, [openIdData]);
 
@@ -120,6 +125,7 @@ export function OpenIdForm({
       client_id: clientId ?? '',
       client_secret: clientSecret ?? '',
       server_hostname: serverUrl ?? '',
+      roleMapping,
     });
     setLoading(false);
   }
@@ -213,6 +219,10 @@ export function OpenIdForm({
             </Trans>
           </label>
         </FormField>
+
+        {!submitButtonDisabled && (
+          <RoleMappingEditor value={roleMapping} onChange={setRoleMapping} />
+        )}
 
         <SpaceBetween style={{ justifyContent: 'flex-end' }}>
           {otherButtons}

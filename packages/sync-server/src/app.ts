@@ -7,15 +7,19 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 
 import { bootstrap } from './account-db';
+import { CONFIG_SAML_PROVIDER_ID, upsertSamlProvider } from './accounts/saml';
 import * as accountApp from './app-account';
 import * as adminApp from './app-admin';
 import * as corsApp from './app-cors-proxy';
 import * as goCardlessApp from './app-gocardless/app-gocardless';
 import * as openidApp from './app-openid';
 import * as pluggai from './app-pluggyai/app-pluggyai';
+import * as samlApp from './app-saml';
+import * as scimApp from './app-scim';
 import * as secretApp from './app-secrets';
 import * as simpleFinApp from './app-simplefin/app-simplefin';
 import * as syncApp from './app-sync';
+import { type Config as ConfigType } from './config-types';
 import { config } from './load-config';
 
 const app = express();
@@ -38,6 +42,34 @@ if (process.env.NODE_ENV !== 'development') {
   );
 }
 
+// Stricter rate limiting for authentication-sensitive endpoints (password,
+// OIDC, SAML and SCIM token validation/login flows). Skipped outside of real
+// runtime environments so it doesn't introduce flakiness in tests/dev.
+const isProductionRuntime =
+  process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test';
+
+export const authRateLimiter = isProductionRuntime
+  ? rateLimit({
+      windowMs: 60 * 1000,
+      max: 30,
+      legacyHeaders: false,
+      standardHeaders: true,
+      message: { status: 'error', reason: 'rate-limited' },
+    })
+  : (_req, _res, next) => next();
+
+// SCIM endpoints are typically polled by an IdP on a schedule, so they get a
+// more generous limit than interactive login endpoints.
+export const scimRateLimiter = isProductionRuntime
+  ? rateLimit({
+      windowMs: 60 * 1000,
+      max: 120,
+      legacyHeaders: false,
+      standardHeaders: true,
+      message: { status: 'error', reason: 'rate-limited' },
+    })
+  : (_req, _res, next) => next();
+
 app.use(express.json({ limit: `${config.get('upload.fileSizeLimitMB')}mb` }));
 
 app.use(
@@ -55,6 +87,8 @@ app.use(
 );
 
 app.use('/sync', syncApp.handlers);
+app.use('/account/login', authRateLimiter);
+app.use('/account/bootstrap', authRateLimiter);
 app.use('/account', accountApp.handlers);
 app.use('/gocardless', goCardlessApp.handlers);
 app.use('/simplefin', simpleFinApp.handlers);
@@ -66,7 +100,9 @@ if (config.get('corsProxy.enabled')) {
 }
 
 app.use('/admin', adminApp.handlers);
-app.use('/openid', openidApp.handlers);
+app.use('/openid', authRateLimiter, openidApp.handlers);
+app.use('/saml', authRateLimiter, samlApp.handlers);
+app.use('/scim', scimRateLimiter, scimApp.handlers);
 
 app.get('/mode', (req, res) => {
   res.send(config.get('mode'));
@@ -187,6 +223,30 @@ export async function run() {
         console.log(error);
       } else {
         console.log('OpenID configured!');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  const samlConfig = config?.getProperties()?.saml as
+    | NonNullable<ConfigType['saml']>
+    | undefined;
+  if (samlConfig?.enabled) {
+    console.log('SAML configuration found. Preparing server to use it');
+    try {
+      const { enabled: _enabled, roleMapping, ...providerConfig } = samlConfig;
+      const { error } = await upsertSamlProvider({
+        id: CONFIG_SAML_PROVIDER_ID,
+        displayName: providerConfig.displayName || 'SAML',
+        config: providerConfig,
+        roleMapping,
+        active: true,
+      });
+      if (error) {
+        console.log(error);
+      } else {
+        console.log('SAML configured!');
       }
     } catch (err) {
       console.error(err);

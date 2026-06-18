@@ -17,7 +17,10 @@ import { View } from '@actual-app/components/view';
 
 import { send } from 'loot-core/platform/client/fetch';
 import { isElectron } from 'loot-core/shared/environment';
-import { type OpenIdConfig } from 'loot-core/types/models';
+import {
+  type OpenIdConfig,
+  type SsoProviderSummary,
+} from 'loot-core/types/models';
 
 import { Title, useBootstrapped } from './common';
 import { OpenIdForm } from './OpenIdForm';
@@ -26,6 +29,8 @@ import { Link } from '@desktop-client/components/common/Link';
 import {
   useAvailableLoginMethods,
   useLoginMethod,
+  useServerURL,
+  useSsoProviders,
 } from '@desktop-client/components/ServerContext';
 import { useNavigate } from '@desktop-client/hooks/useNavigate';
 import { useDispatch } from '@desktop-client/redux';
@@ -271,6 +276,64 @@ function OpenIdLogin({ setError }) {
   );
 }
 
+function SsoProviderLogin({
+  provider,
+  setError,
+}: {
+  provider: SsoProviderSummary;
+  setError: (error: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const serverUrl = useServerURL();
+
+  async function onPress() {
+    setError(null);
+
+    const returnUrl = isElectron()
+      ? await window.Actual.startOAuthServer()
+      : window.location.origin;
+
+    if (provider.type === 'saml') {
+      if (!serverUrl) {
+        setError('network-failure');
+        return;
+      }
+
+      const url = `${serverUrl}/saml/login/${provider.id}?returnUrl=${encodeURIComponent(returnUrl)}`;
+
+      if (isElectron()) {
+        window.Actual?.openURLInBrowser(url);
+      } else {
+        window.location.href = url;
+      }
+      return;
+    }
+
+    const { error, redirectUrl } = await send('subscribe-sign-in', {
+      returnUrl,
+      loginMethod: 'openid',
+      providerId: provider.id,
+    });
+
+    if (error) {
+      setError(error);
+      return;
+    }
+
+    if (isElectron()) {
+      window.Actual?.openURLInBrowser(redirectUrl);
+    } else {
+      window.location.href = redirectUrl;
+    }
+  }
+
+  return (
+    <Button variant="primary" onPress={onPress} style={{ marginTop: 5 }}>
+      {t('Sign in with {{name}}', { name: provider.displayName })}
+    </Button>
+  );
+}
+
 function HeaderLogin({ error }) {
   return (
     <View
@@ -310,6 +373,7 @@ export function Login() {
   const [error, setError] = useState(null);
   const { checked } = useBootstrapped();
   const loginMethods = useAvailableLoginMethods();
+  const ssoProviders = useSsoProviders();
   const loginMethodRef = useRef<HTMLButtonElement>(null);
   const [loginMethodMenuOpen, setLoginMethodMenuOpen] = useState(false);
 
@@ -349,6 +413,15 @@ export function Login() {
         return t('Unable to contact the server');
       case 'internal-error':
         return t('Internal error');
+      case 'openid-not-configured':
+      case 'saml-not-configured':
+        return t('This sign-in method is not configured.');
+      case 'openid-grant-failed':
+      case 'saml-grant-failed':
+        return t('Sign-in failed. Please try again.');
+      case 'saml-replay-detected':
+      case 'invalid-or-expired-request':
+        return t('This sign-in link has expired. Please try again.');
       default:
         return t(`An unknown error occurred: {{error}}`, { error });
     }
@@ -385,6 +458,18 @@ export function Login() {
       {method === 'openid' && <OpenIdLogin setError={setError} />}
 
       {method === 'header' && <HeaderLogin error={error} />}
+
+      {ssoProviders.length > 0 && (
+        <View style={{ marginTop: 10, gap: 8, alignItems: 'stretch' }}>
+          {ssoProviders.map(provider => (
+            <SsoProviderLogin
+              key={provider.id}
+              provider={provider}
+              setError={setError}
+            />
+          ))}
+        </View>
+      )}
 
       {loginMethods?.length > 1 && (
         <View style={{ marginTop: 10 }}>

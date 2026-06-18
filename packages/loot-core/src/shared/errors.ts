@@ -178,6 +178,70 @@ export function getOpenIdErrors(reason: string) {
       return t(
         'Unable to enable OpenID. Please update the config.json file in this case.',
       );
+    case 'missing-issuer-or-discoveryURL':
+      return t('Please provide an issuer or discovery URL.');
+    case 'missing-issuer-endpoints':
+      return t(
+        'Please provide the authorization, token, and userinfo endpoints.',
+      );
+    case 'missing-client-id':
+      return t('Please provide a client ID.');
+    case 'missing-client-secret':
+      return t('Please provide a client secret.');
+    case 'missing-server-hostname':
+      return t('Please provide a valid server URL.');
+    default:
+      return t(
+        'An internal error occurred, sorry! Visit https://actualbudget.org/contact/ for support. (ref: {{reason}})',
+        { reason },
+      );
+  }
+}
+
+/**
+ * Errors returned while configuring/using additional SSO providers (OIDC or
+ * SAML, see the "Single Sign-On" admin UI) and SCIM provisioning.
+ */
+export function getSsoErrors(reason: string) {
+  switch (reason) {
+    case 'unauthorized':
+      return t('You are not logged in.');
+    case 'forbidden':
+      return t('You must be an administrator to do this.');
+    case 'network-failure':
+      return t('Unable to contact the server.');
+    case 'provider-not-found':
+      return t('That provider could not be found. It may have been removed.');
+    case 'provider-type-mismatch':
+      return t('That provider is not the expected type.');
+    case 'invalid-configuration':
+      return t('This configuration is not valid. Please check it again.');
+    case 'missing-issuer-or-discoveryURL':
+      return t('Please provide an issuer or discovery URL.');
+    case 'missing-issuer-endpoints':
+      return t(
+        'Please provide the authorization, token, and userinfo endpoints.',
+      );
+    case 'missing-client-id':
+      return t('Please provide a client ID.');
+    case 'missing-client-secret':
+      return t('Please provide a client secret.');
+    case 'missing-server-hostname':
+    case 'invalid-server-hostname':
+      return t('Please provide a valid server URL.');
+    case 'missing-entry-point':
+    case 'invalid-entry-point':
+      return t('Please provide a valid IdP single sign-on URL.');
+    case 'invalid-certificate':
+      return t(
+        'Please provide a valid IdP signing certificate (PEM, including the BEGIN/END CERTIFICATE lines).',
+      );
+    case 'missing-provider-id':
+      return t('Select a provider first.');
+    case 'token-not-found':
+      return t(
+        'That token could not be found. It may have already been revoked.',
+      );
     default:
       return t(
         'An internal error occurred, sorry! Visit https://actualbudget.org/contact/ for support. (ref: {{reason}})',

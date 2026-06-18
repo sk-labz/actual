@@ -13,6 +13,8 @@ import {
   type NoteEntity,
   type RuleEntity,
   type ScheduleEntity,
+  type SsoProvider,
+  type SsoProviderType,
   type TransactionEntity,
   type UserAccessEntity,
   type UserEntity,
@@ -548,6 +550,24 @@ export type Modal =
       name: 'enable-password-auth';
       options: {
         onSave?: () => void;
+      };
+    }
+  | {
+      name: 'sso-providers';
+      options: Record<string, never>;
+    }
+  | {
+      name: 'sso-provider-form';
+      options: {
+        type: SsoProviderType;
+        provider?: SsoProvider;
+        onSave?: () => void;
+      };
+    }
+  | {
+      name: 'scim-settings';
+      options: {
+        provider: SsoProvider;
       };
     }
   | {

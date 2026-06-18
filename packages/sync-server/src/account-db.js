@@ -211,6 +211,37 @@ export function getSession(token) {
   return accountDb.first('SELECT * FROM sessions WHERE token = ?', [token]);
 }
 
+export function listSessions(userId) {
+  const accountDb = getAccountDb();
+  return userId
+    ? accountDb.all('SELECT * FROM sessions WHERE user_id = ?', [userId])
+    : accountDb.all('SELECT * FROM sessions');
+}
+
+export function deleteSession(token) {
+  const accountDb = getAccountDb();
+  return accountDb.mutate('DELETE FROM sessions WHERE token = ?', [token])
+    .changes;
+}
+
+/**
+ * Records that a session was just used: bumps `last_seen_at` and (if not
+ * already set, e.g. for sessions created before this column existed)
+ * backfills `created_at`/`ip_address`/`user_agent` from the current request.
+ */
+export function touchSession(token, { now, ip, userAgent }) {
+  const accountDb = getAccountDb();
+  accountDb.mutate(
+    `UPDATE sessions
+     SET last_seen_at = ?,
+         created_at = COALESCE(created_at, ?),
+         ip_address = COALESCE(ip_address, ?),
+         user_agent = COALESCE(user_agent, ?)
+     WHERE token = ?`,
+    [now, now, ip, userAgent, token],
+  );
+}
+
 export function getUserInfo(userId) {
   const accountDb = getAccountDb();
   return accountDb.first('SELECT * FROM users WHERE id = ?', [userId]);

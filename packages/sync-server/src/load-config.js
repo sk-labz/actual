@@ -60,6 +60,79 @@ convict.addFormat({
   },
 });
 
+convict.addFormat({
+  name: 'roleMappingRules',
+  validate(val) {
+    if (!Array.isArray(val)) {
+      throw new Error('Role mapping rules must be an array');
+    }
+
+    for (const rule of val) {
+      if (
+        typeof rule !== 'object' ||
+        rule === null ||
+        typeof rule.group !== 'string' ||
+        !rule.group ||
+        !['ADMIN', 'BASIC'].includes(rule.role)
+      ) {
+        throw new Error(
+          `Invalid role mapping rule: ${JSON.stringify(rule)}. Expected { "group": string, "role": "ADMIN" | "BASIC" }`,
+        );
+      }
+    }
+  },
+  coerce(val) {
+    if (typeof val === 'string') {
+      try {
+        return JSON.parse(val);
+      } catch {
+        return val; // Let validate() reject this with a clear error
+      }
+    }
+
+    return val;
+  },
+});
+
+// Shared sub-schema for OIDC/SAML group->role mapping. `envPrefix` is used to
+// derive the environment variable names for each provider (e.g. `ACTUAL_OPENID`
+// or `ACTUAL_SAML`).
+function roleMappingSchema(envPrefix) {
+  return {
+    doc: 'Maps IdP group memberships to Actual roles.',
+    enabled: {
+      doc: 'Enable group->role mapping for this provider.',
+      format: Boolean,
+      default: false,
+      env: `${envPrefix}_ROLE_MAPPING_ENABLED`,
+    },
+    groupsAttribute: {
+      doc: 'Name of the OIDC claim / SAML attribute that carries group memberships.',
+      format: String,
+      default: 'groups',
+      env: `${envPrefix}_ROLE_MAPPING_GROUPS_ATTRIBUTE`,
+    },
+    defaultRole: {
+      doc: 'Role assigned when no rule matches.',
+      format: ['ADMIN', 'BASIC'],
+      default: 'BASIC',
+      env: `${envPrefix}_ROLE_MAPPING_DEFAULT_ROLE`,
+    },
+    syncOnLogin: {
+      doc: 'Re-evaluate the role mapping on every login (not just on first provisioning).',
+      format: Boolean,
+      default: true,
+      env: `${envPrefix}_ROLE_MAPPING_SYNC_ON_LOGIN`,
+    },
+    rules: {
+      doc: 'Ordered list of { group, role } mapping rules. First match wins.',
+      format: 'roleMappingRules',
+      default: [],
+      env: `${envPrefix}_ROLE_MAPPING_RULES`,
+    },
+  };
+}
+
 // Main config schema
 const configSchema = convict({
   env: {
@@ -254,6 +327,101 @@ const configSchema = convict({
       format: ['openid', 'oauth2'],
       default: 'openid',
       env: 'ACTUAL_OPENID_AUTH_METHOD',
+    },
+    roleMapping: roleMappingSchema('ACTUAL_OPENID'),
+  },
+
+  saml: {
+    doc: 'SAML 2.0 authentication settings. Bootstraps a single SAML provider on startup; additional providers can be configured at runtime.',
+
+    enabled: {
+      doc: 'Bootstrap a SAML provider from this configuration on startup.',
+      format: Boolean,
+      default: false,
+      env: 'ACTUAL_SAML_ENABLED',
+    },
+    displayName: {
+      doc: 'Name shown on the login button for this provider.',
+      format: String,
+      default: 'SAML',
+      env: 'ACTUAL_SAML_DISPLAY_NAME',
+    },
+    entryPoint: {
+      doc: "IdP single sign-on URL (the IdP's SAML AuthnRequest endpoint).",
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_ENTRY_POINT',
+    },
+    idpIssuer: {
+      doc: "IdP entity ID / issuer. When set, the IdP's <Issuer> on the response is verified against this value.",
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_IDP_ISSUER',
+    },
+    cert: {
+      doc: 'IdP signing certificate (PEM-encoded X.509), used to validate SAML responses.',
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_CERT',
+    },
+    server_hostname: {
+      doc: "This Actual server's own base URL. Used to derive the SP entity ID and ACS URL, and to validate post-login redirects.",
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_SERVER_HOSTNAME',
+    },
+    callbackUrl: {
+      doc: 'SP Assertion Consumer Service (ACS) URL. Defaults to `<server_hostname>/saml/acs/<providerId>`.',
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_CALLBACK_URL',
+    },
+    identifierFormat: {
+      doc: 'NameID format requested from the IdP.',
+      format: String,
+      default: '',
+      env: 'ACTUAL_SAML_IDENTIFIER_FORMAT',
+    },
+    signatureAlgorithm: {
+      doc: 'Signature algorithm used for signed AuthnRequests.',
+      format: ['sha1', 'sha256', 'sha512'],
+      default: 'sha256',
+      env: 'ACTUAL_SAML_SIGNATURE_ALGORITHM',
+    },
+    wantAssertionsSigned: {
+      doc: 'Require the IdP to sign SAML assertions.',
+      format: Boolean,
+      default: true,
+      env: 'ACTUAL_SAML_WANT_ASSERTIONS_SIGNED',
+    },
+    roleMapping: roleMappingSchema('ACTUAL_SAML'),
+  },
+
+  scim: {
+    doc: 'SCIM 2.0 provisioning (Users + Groups). Disabled by default; tokens are managed at runtime once enabled.',
+
+    enabled: {
+      doc: 'Enable the /scim/v2 provisioning endpoints.',
+      format: Boolean,
+      default: false,
+      env: 'ACTUAL_SCIM_ENABLED',
+    },
+  },
+
+  session: {
+    doc: 'Session hardening options.',
+
+    idleTimeoutMinutes: {
+      doc: 'Invalidate a session after this many minutes of inactivity. 0 disables idle timeout enforcement.',
+      format: 'nat',
+      default: 0,
+      env: 'ACTUAL_SESSION_IDLE_TIMEOUT_MINUTES',
+    },
+    bindToIp: {
+      doc: 'Bind sessions to the IP address and User-Agent that created them.',
+      format: Boolean,
+      default: false,
+      env: 'ACTUAL_SESSION_BIND_TO_IP',
     },
   },
 
